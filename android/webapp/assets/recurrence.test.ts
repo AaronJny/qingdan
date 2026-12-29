@@ -203,9 +203,16 @@ test('Chinese restday/weekend recurrence respects makeup workdays', () => {
 test('daily date filter skips restdays while COUNT still counts original slots', () => {
   assert.deepEqual(dates({ start: { date: '2026-10-08' }, rule: { frequency: 'daily' }, dayFilter: 'workday', end: { count: 5 } }), ['2026-10-08', '2026-10-09', '2026-10-10', '2026-10-12']);
 });
+test('Chinese recurrence crosses 2026/2027 year boundary and skips new year leave', () => {
+  assert.deepEqual(dates({ start: { date: '2026-12-31' }, rule: { frequency: 'chinese-workday' } }, { limit: 3 }), ['2026-12-31','2027-01-04','2027-01-05']);
+  assert.deepEqual(dates({ start: { date: '2027-01-29' }, rule: { frequency: 'chinese-workday' } }, { limit: 4 }), ['2027-01-29','2027-01-31','2027-02-01','2027-02-02']);
+  assert.deepEqual(dates({ start: { date: '2027-02-12' }, rule: { frequency: 'chinese-restday' } }, { limit: 3 }), ['2027-02-12','2027-02-13','2027-02-20']);
+  assert.deepEqual(dates({ start: { date: '2027-02-12' }, rule: { frequency: 'chinese-weekend' } }, { limit: 2 }), ['2027-02-13','2027-02-20']);
+  assert.deepEqual(dates({ start: { date: '2026-12-31' }, rule: { frequency: 'daily' } }, { limit: 3 }), ['2026-12-31','2027-01-01','2027-01-02']);
+});
 test('bounded Chinese recurrence stops at known year end; unknown next year throws', () => {
   assert.deepEqual(dates({ start: { date: '2026-12-30' }, rule: { frequency: 'chinese-workday' } }, { through: '2026-12-31' }), ['2026-12-30', '2026-12-31']);
-  assert.throws(() => dates({ start: { date: '2026-12-31' }, rule: { frequency: 'chinese-workday' } }, { limit: 2 }), /未覆盖 2027/);
+  assert.throws(() => dates({ start: { date: '2027-12-31' }, rule: { frequency: 'chinese-workday' } }, { limit: 2 }), /未覆盖 2028/);
 });
 test('lunar yearly anniversary derives actual Gregorian dates and retains wall clock', () => {
   assert.deepEqual(getOccurrences({ start: { date: '2025-01-01', time: '09:00', timeZone: 'Asia/Shanghai' }, rule: { frequency: 'lunar-yearly', month: 8, day: 15 } }, { limit: 2 }), [{ date: '2025-10-06', time: '09:00', timeZone: 'Asia/Shanghai' }, { date: '2026-09-25', time: '09:00', timeZone: 'Asia/Shanghai' }]);
@@ -216,10 +223,10 @@ test('lunar anniversary leap fallback is explicit and exclusions apply', () => {
 
 test('Chinese recurrence queries reject unknown coverage even with count bounds or filters', () => {
   const schedule: RecurrenceSchedule = { start: { date: '2026-10-08' }, rule: { frequency: 'chinese-workday' } };
-  assert.throws(() => dates(schedule, { from: '2027-01-01', limit: 1 }), /未覆盖 2027/);
-  assert.throws(() => dates(schedule, { through: '2027-01-01', limit: 1 }), /未覆盖 2027/);
-  assert.throws(() => dates({ ...schedule, end: { date: '2027-01-01', count: 1 } }), /未覆盖 2027/);
-  assert.throws(() => dates({ start: { date: '2027-01-01' }, rule: { frequency: 'daily' }, dayFilter: 'workday' }, { limit: 1 }), /未覆盖 2027/);
+  assert.throws(() => dates(schedule, { from: '2028-01-01', limit: 1 }), /未覆盖 2028/);
+  assert.throws(() => dates(schedule, { through: '2028-01-01', limit: 1 }), /未覆盖 2028/);
+  assert.throws(() => dates({ ...schedule, end: { date: '2028-01-01', count: 1 } }), /未覆盖 2028/);
+  assert.throws(() => dates({ start: { date: '2028-01-01' }, rule: { frequency: 'daily' }, dayFilter: 'workday' }, { limit: 1 }), /未覆盖 2028/);
 });
 test('lunar recurrence rejects explicit query bounds beyond supported runtime range', () => {
   const schedule: RecurrenceSchedule = { start: { date: '2026-10-08' }, rule: { frequency: 'lunar-yearly', month: 8, day: 15 } };

@@ -69,6 +69,10 @@ for (const mode of ['local', 'accounts'] as const) test(`agent capabilities pres
     const repeated = await call('complete_task', complete); assert.equal(repeated.replayed, true); assert.equal(repeated.nextTaskId, done.nextTaskId);
     assert.equal((await raw('complete_task', { ...complete, clientOperationId: 'new-completion' })).status, 409);
     assert.equal((await database().prepare("SELECT COUNT(*) n FROM operation_receipts WHERE id='complete:agent:complete-repeat'").first<any>())!.n, 1);
+    const workday = await saveRecord({ id:'fictional-2027-workday',kind:'task',expectedRevision:0,data:{title:'Calendar rollover regression',listId:'fictional-garden',status:'open',dueDate:'2026-12-31',recurrence:{start:{date:'2026-12-31'},rule:{frequency:'chinese-workday'}}}},user);
+    const workdayDone = await call('complete_task',{id:workday.id,expectedRevision:1,clientOperationId:'complete-2027-workday'});
+    assert.ok(workdayDone.nextTaskId);
+    assert.equal((await find(workdayDone.nextTaskId,user)).data.dueDate,'2027-01-04');
     // Restart preserves operation receipts without persisting a separate agent DB.
     closeStorage(); initializeStorage({ dataDir: dir, mode, migrationsDir: resolve('drizzle') });
     assert.equal((await executeAgentTool(user, scope, 'update_task', update) as any).replayed, true);

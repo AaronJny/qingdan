@@ -142,9 +142,9 @@ export function parseOfficialChineseHolidayPaper(html: string, year: number, tod
 function sameDays(a: HolidayDay[], b: HolidayDay[], names = true): boolean { return a.length === b.length && a.every((day, i) => day.date === b[i].date && day.isOffDay === b[i].isOffDay && (!names || day.name === b[i].name)); }
 function baselineMatches(doc: HolidayDocument): boolean {
   const baseline = CHINESE_HOLIDAY_YEARS[doc.year]; if (!baseline) return false;
-  // Named-day fingerprints of the two existing verified fixtures. These are
-  // immutable fallback anchors, never a table that needs adding future years.
-  const namedBaselineHashes: Record<number, string> = { 2025: 'd8cdfddd2c1c5de933c3747e0da742263aa572ff31a2438e89cde868dec9d72e', 2026: '72a52e957d6b4aaf7290681c75f59edd4d7bef596a3bb4ee260eeaf2c4271b4c' };
+  // Named-day fingerprints of verified built-in fixtures. These are
+  // immutable fallback anchors for matching the published baseline only.
+  const namedBaselineHashes: Record<number, string> = { 2025: 'd8cdfddd2c1c5de933c3747e0da742263aa572ff31a2438e89cde868dec9d72e', 2026: '72a52e957d6b4aaf7290681c75f59edd4d7bef596a3bb4ee260eeaf2c4271b4c', 2027: 'ff51ea3a46dc7beb572c0d337e54809d2cfb31f853776b06eb306e01dec58960' };
   if (sha(JSON.stringify(doc.days)) !== namedBaselineHashes[doc.year]) return false;
   const days: HolidayDay[] = [];
   for (const [start, end] of baseline.holidayRanges) for (let date = start; date <= end; date = addDay(date)) days.push({ date, isOffDay: true, name: '' });

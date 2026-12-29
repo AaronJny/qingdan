@@ -16,7 +16,7 @@ export interface ChineseHolidayYear {
   holidayRanges: readonly (readonly [GregorianDate, GregorianDate])[];
   makeupWorkdays: readonly GregorianDate[];
 }
-/** Verified 2026-10-07 against the linked government republications of the
+/** Verified 2026-12-29 against the linked government republications of the
  * State Council notices. Only mainland national full-population arrangements;
  * employer schedules, regional holidays and half-day holidays are not inferred.
  */
@@ -39,8 +39,17 @@ export const CHINESE_HOLIDAY_YEARS: Readonly<Record<number, ChineseHolidayYear>>
     ].map(pair => Object.freeze(pair as [string, string]))),
     makeupWorkdays: Object.freeze(['2026-01-04', '2026-02-14', '2026-02-28', '2026-05-09', '2026-09-20', '2026-10-10']),
   }),
+  2027: Object.freeze({
+    year: 2027, publishedDate: '2026-11-05', noticeNumber: '国办发明电〔2026〕10号',
+    sourceUrls: Object.freeze(['https://gaj.wuhan.gov.cn/jmzx/gwyxx/202611/t20261106_2875651.html', 'https://www.gov.cn/zhengce/zhengceku/202611/content_7085102.htm']),
+    holidayRanges: Object.freeze([
+      ['2027-01-01', '2027-01-03'], ['2027-02-05', '2027-02-13'], ['2027-04-03', '2027-04-05'],
+      ['2027-05-01', '2027-05-05'], ['2027-06-09', '2027-06-09'], ['2027-09-15', '2027-09-15'], ['2027-10-01', '2027-10-07'],
+    ].map(pair => Object.freeze(pair as [string, string]))),
+    makeupWorkdays: Object.freeze(['2027-01-31', '2027-02-14', '2027-05-08', '2027-09-26', '2027-10-09']),
+  }),
 });
-export const CHINESE_HOLIDAY_COVERAGE = Object.freeze({ years: Object.freeze([2025, 2026]), region: 'CN-mainland', verifiedAt: '2026-10-07' });
+export const CHINESE_HOLIDAY_COVERAGE = Object.freeze({ years: Object.freeze([2025, 2026, 2027]), region: 'CN-mainland', verifiedAt: '2026-12-29' });
 export const LUNAR_CALENDAR_COVERAGE = Object.freeze({ minYear: 1900, maxYear: 2100, engine: 'Intl/ICU Chinese calendar', timeZone: 'Asia/Shanghai', fixtureSources: Object.freeze(['https://www.hko.gov.hk/tc/gts/time/calendar/pdf/files/2025.pdf', 'https://www.hko.gov.hk/tc/gts/time/calendar/pdf/files/2026.pdf']) });
 function parts(date: string): [number, number, number] {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
@@ -54,7 +63,7 @@ function dateOf(date: string): Date { const [y, m, d] = parts(date); const value
 function addDay(date: string): string { const value = dateOf(date); value.setUTCDate(value.getUTCDate() + 1); return value.toISOString().slice(0, 10); }
 function holidayYear(date: string): ChineseHolidayYear {
   const year = parts(date)[0], data = CHINESE_HOLIDAY_YEARS[year];
-  if (!data) throw new CalendarCoverageError(`中国法定节假日数据未覆盖 ${year} 年；已核验年份：2025、2026。请先更新官方安排。`);
+  if (!data) throw new CalendarCoverageError(`中国法定节假日数据未覆盖 ${year} 年；已核验年份：${CHINESE_HOLIDAY_COVERAGE.years.join('、')}。请先更新官方安排。`);
   return data;
 }
 export function isChineseWorkday(date: GregorianDate): boolean {

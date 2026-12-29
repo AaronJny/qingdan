@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto';
 import { CalendarCoverageError, CHINESE_HOLIDAY_YEARS, getChineseHolidayCoverage, getChineseHolidayYears, installVerifiedChineseHolidayYears, isChineseWorkday } from '../assets/chinese-calendar.ts';
 import { CHINESE_HOLIDAY_SOURCE, chineseHolidayCalendarYears, emptyChineseHolidayCache, installChineseHolidayCache, isOfficialHolidayPaperUrl, parseChineseHolidayDocument, parseOfficialChineseHolidayPaper, refreshChineseHolidays, validateChineseHolidayCache, type HolidayFetcher } from './chinese-holiday-source.ts';
 const read = (file: string) => readFileSync(new URL(`./fixtures/chinese-holiday/${file}`, import.meta.url), 'utf8');
-const raw2025 = read('2025.json'), raw2026 = read('2026.json'), raw2027 = read('2027-unpublished.json'), official2026 = read('2026-official.html');
+const raw2025 = read('2025.json'), raw2026 = read('2026.json'), raw2027 = read('2027.json'), raw2027Unpublished = read('2027-unpublished.json'), official2026 = read('2026-official.html');
 const now = new Date('2026-10-09T04:00:00Z'), tomorrow = new Date('2026-10-10T04:00:00Z');
 const url = (year: number) => `${CHINESE_HOLIDAY_SOURCE}${year}.json`;
 const hash = (value: string) => createHash('sha256').update(value).digest('hex');
@@ -23,10 +23,11 @@ function futureFixture(year = 2027, crossYear = false) {
   return { data, raw: JSON.stringify(data), html, fetcher: (async u => response(u === url(year) ? JSON.stringify(data) : html)) as HolidayFetcher };
 }
 
-test('live-downloaded machine fixtures validate, and current future fixture is unpublished', () => {
+test('live-downloaded machine fixtures validate, and historical unpublished fixture remains empty', () => {
   assert.equal(parseChineseHolidayDocument(raw2026, 2026).days.length, 39);
   assert.equal(parseChineseHolidayDocument(raw2025, 2025).days.length, 33);
-  assert.deepEqual(parseChineseHolidayDocument(raw2027, 2027).days, []);
+  assert.deepEqual(parseChineseHolidayDocument(raw2027Unpublished, 2027).days, []);
+  assert.equal(parseChineseHolidayDocument(raw2027,2027).days.length,34);
 });
 test('official offline fixture independently parses each of the 39 dates', () => {
   const parsed = parseOfficialChineseHolidayPaper(official2026, 2026, '2026-10-09');
@@ -34,12 +35,12 @@ test('official offline fixture independently parses each of the 39 dates', () =>
   assert.deepEqual(parsed.days, parseChineseHolidayDocument(raw2026, 2026).days);
 });
 test('rolling refresh uses three machine requests and accepts immutable baselines without official HTTP', async () => {
-  const calls: string[] = []; const result = await refreshChineseHolidays({ now, fetcher: async (u, o) => { calls.push(u); return fixtureFetcher(u, o); } });
+  const calls: string[] = []; const result = await refreshChineseHolidays({ now: new Date('2026-12-29Z'), fetcher: async (u, o) => { calls.push(u); return fixtureFetcher(u, o); } });
   assert.deepEqual(calls, [url(2025), url(2026), url(2027)]);
-  assert.deepEqual(result.results.map(r => r.status), ['updated', 'updated', 'unpublished']);
+  assert.deepEqual(result.results.map(r => r.status), ['updated', 'updated', 'updated']);
   assert.deepEqual(result.requests, { machine: 3, official: 0 });
-  assert.equal(result.cache.years[2026].verification, 'builtin-baseline'); assert.deepEqual(result.cache.years[2026].officialEvidence, []);
-  assert.deepEqual(validateChineseHolidayCache(JSON.parse(JSON.stringify(result.cache)), now), result.cache);
+  assert.equal(result.cache.years[2027].verification, 'builtin-baseline'); assert.equal(result.cache.years[2026].verification, 'builtin-baseline'); assert.deepEqual(result.cache.years[2026].officialEvidence, []);
+  assert.deepEqual(validateChineseHolidayCache(JSON.parse(JSON.stringify(result.cache)), new Date('2026-12-29Z')), result.cache);
 });
 test('rollover is based on Asia/Shanghai, and a caller cannot expand a single-run request budget', async () => {
   const result = await refreshChineseHolidays({ now: new Date('2026-12-31T16:01:00Z'), fetcher: async u => response(JSON.stringify({ year: Number(u.slice(-9, -5)), papers: [], days: [] })) });
@@ -48,9 +49,17 @@ test('rollover is based on Asia/Shanghai, and a caller cannot expand a single-ru
   await assert.rejects(refreshChineseHolidays({ years: [2026, 2026], now, fetcher: fixtureFetcher }), /一至三个/);
 });
 test('unpublished years remain uncovered and do not get weekday-based statutory rules', async () => {
-  const result = await refreshChineseHolidays({ years: [2027], now, fetcher: fixtureFetcher }); installChineseHolidayCache(result.cache, now);
-  assert.equal(result.results[0].status, 'unpublished'); assert.equal(getChineseHolidayYears()[2027], undefined);
-  assert.throws(() => isChineseWorkday('2027-01-04'), CalendarCoverageError); installVerifiedChineseHolidayYears([]);
+  const result = await refreshChineseHolidays({ years: [2028], now: new Date('2027-10-09Z'), fetcher: async () => response(JSON.stringify({year:2028,papers:[],days:[]})) }); installChineseHolidayCache(result.cache, now);
+  assert.equal(result.results[0].status, 'unpublished'); assert.equal(getChineseHolidayYears()[2028], undefined);
+  assert.throws(() => isChineseWorkday('2028-01-04'), CalendarCoverageError); installVerifiedChineseHolidayYears([]);
+});
+test('published 2027 machine data matches the 34 explicitly verified exceptions', () => {
+  const parsed = parseChineseHolidayDocument(raw2027, 2027), base = CHINESE_HOLIDAY_YEARS[2027];
+  assert.equal(parsed.days.length,34);
+  const expected = new Map<string,boolean>();
+  for (const [start,end] of base.holidayRanges) for (let t=Date.parse(start); t<=Date.parse(end); t+=86400000) expected.set(new Date(t).toISOString().slice(0,10),true);
+  for (const date of base.makeupWorkdays) expected.set(date,false);
+  assert.deepEqual(parsed.days.map(d=>[d.date,d.isOffDay]),[...expected].sort(([a],[b])=>a.localeCompare(b)));
 });
 test('every schema boundary rejects malformed values and duplicate dates', () => {
   const original = JSON.parse(raw2026);

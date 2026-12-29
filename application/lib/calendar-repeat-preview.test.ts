@@ -48,3 +48,9 @@ test('cross-window spans include later deadlines but exclude unrelated future oc
   assert.ok(previews.length>0);assert.equal(previews[0].dueDate,'2026-12-04');
   assert.equal(previews.at(-1)?.dueDate,'2026-12-31');
 });
+
+test('workday previews skip 2027 New Year and retain Sunday makeup', () => {
+  const source: RecordData={status:'open',dueDate:'2026-12-31',recurrence:{start:{date:'2026-12-31'},rule:{frequency:'chinese-workday'}}};
+  assert.deepEqual(repeatPreviews(source,'2027-01-01','2027-01-05').map(x=>x.dueDate),['2027-01-04','2027-01-05']);
+  assert.deepEqual(repeatPreviews(source,'2027-01-30','2027-02-01').map(x=>x.dueDate),['2027-01-31','2027-02-01']);
+});
